@@ -1,8 +1,8 @@
 import esbuild from 'esbuild'
 import { sync } from 'glob';
 import path from 'node:path'
-import { promises as fs} from 'node:fs'
-import jsConfuserPlugin from './js-confuser-plugin.js';
+import { promises as fs } from 'node:fs'
+import jsConfuser from 'js-confuser';
 
 const SRC_DIR = "src";
 const DIST_DIR = "dist";
@@ -23,19 +23,20 @@ const files = sync(`${SRC_DIR}/**/*.js`).filter(f => !f.startsWith(LIB_DIR));
             format: "iife",
             platform: "browser",
             target: ["es2017"],
-            plugins: [
-                jsConfuserPlugin({
-                    target: "browser",
-                    preset: "medium",
-                })
-            ]
         });
 
-        // Ensure output directory exists
+        let code = result.outputFiles[0].text;
+
+        const obfuscationResult = await jsConfuser.obfuscate(code, {
+            target: "browser",
+            preset: "high",
+        });
+
+        code = obfuscationResult.code;
+
         await fs.mkdir(path.dirname(outFile), { recursive: true });
-        await fs.writeFile(outFile, result.outputFiles[0].text, "utf8");
+        await fs.writeFile(outFile, code, "utf8");
 
         console.log(`Built and obfuscated: ${file} -> ${outFile}`);
     }
 })();
-
